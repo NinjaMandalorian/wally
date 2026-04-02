@@ -60,6 +60,107 @@ fn locked_catches_dated_packages() {
     assert!(result.is_err(), "Should fail!");
 }
 
+#[test]
+fn recursive_install_installs_root_and_subprojects() {
+    let source_project = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/test-projects",))
+        .join("recursive-install-success");
+
+    let project = TempProject::new(&source_project).unwrap();
+
+    Args {
+        global: GlobalOptions {
+            test_registry: true,
+            ..Default::default()
+        },
+        subcommand: Subcommand::Install(InstallSubcommand {
+            project_path: project.path().to_owned(),
+            locked: false,
+            recursive: true,
+        }),
+    }
+    .run()
+    .unwrap();
+
+    assert!(
+        project.path().join("wally.lock").is_file(),
+        "Root project should be installed"
+    );
+    assert!(
+        project.path().join("subprojects/one/wally.lock").is_file(),
+        "First subproject should be installed"
+    );
+    assert!(
+        project.path().join("subprojects/two/wally.lock").is_file(),
+        "Second subproject should be installed"
+    );
+
+    assert!(
+        !project
+            .path()
+            .join(".ignored/hidden-project/wally.lock")
+            .exists(),
+        "Hidden directories should be ignored"
+    );
+    assert!(
+        !project
+            .path()
+            .join("node_modules/ignored-project/wally.lock")
+            .exists(),
+        "node_modules should be ignored"
+    );
+    assert!(
+        !project
+            .path()
+            .join("Packages/ignored-project/wally.lock")
+            .exists(),
+        "Packages should be ignored"
+    );
+    assert!(
+        !project
+            .path()
+            .join("target/ignored-project/wally.lock")
+            .exists(),
+        "target should be ignored"
+    );
+}
+
+#[test]
+fn recursive_install_collects_all_errors() {
+    let source_project = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/test-projects",))
+        .join("recursive-install-failure");
+
+    let project = TempProject::new(&source_project).unwrap();
+
+    let result = Args {
+        global: GlobalOptions {
+            test_registry: true,
+            ..Default::default()
+        },
+        subcommand: Subcommand::Install(InstallSubcommand {
+            project_path: project.path().to_owned(),
+            locked: false,
+            recursive: true,
+        }),
+    }
+    .run();
+
+    assert!(
+        result.is_err(),
+        "Recursive install should fail for invalid projects"
+    );
+
+    let err_text = result.unwrap_err().to_string();
+
+    assert!(
+        err_text.contains("bad-one") && err_text.contains("bad-two"),
+        "Failure output should include all failing projects"
+    );
+    assert!(
+        project.path().join("subprojects/good/wally.lock").is_file(),
+        "Good subproject should still be installed when others fail"
+    );
+}
+
 fn run_locked_install(name: &str) -> Result<(), anyhow::Error> {
     let source_project =
         Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/test-projects",)).join(name);
@@ -74,6 +175,7 @@ fn run_locked_install(name: &str) -> Result<(), anyhow::Error> {
         subcommand: Subcommand::Install(InstallSubcommand {
             project_path: project.path().to_owned(),
             locked: true,
+            recursive: false,
         }),
     }
     .run()
@@ -93,6 +195,7 @@ fn run_install_test(name: &str) -> TempProject {
         subcommand: Subcommand::Install(InstallSubcommand {
             project_path: project.path().to_owned(),
             locked: false,
+            recursive: false,
         }),
     };
 

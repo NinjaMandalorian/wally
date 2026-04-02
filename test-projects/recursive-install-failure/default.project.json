@@ -1,0 +1,6 @@
+{
+	"name": "recursive-failure-root",
+	"tree": {
+		"$path": "src"
+	}
+}

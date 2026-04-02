@@ -1,0 +1,6 @@
+{
+	"name": "recursive-bad-two",
+	"tree": {
+		"$path": "src"
+	}
+}
